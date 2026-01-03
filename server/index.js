@@ -8,9 +8,9 @@ const PORT = 3000;
 
 const DB_CONFIG = {
   host: 'localhost',
-  user: 'root',            // change to your MySQL user
-  password: 'Pavithra12#', // change to your MySQL password
-  database: 'disaster',    // change to your DB name
+  user: 'root',            
+  password: 'Pavithra12#', 
+  database: 'disaster',    
 };
 
 // Haversine distance in km between two lat/lng points
@@ -37,6 +37,24 @@ async function startServer() {
 
   const pool = mysql.createPool(DB_CONFIG);
 
+  // ===== NEW: GET /api/users/:id (for customer location) =====
+  app.get('/api/users/:id', async (req, res) => {
+    try {
+      const [rows] = await pool.execute(
+        'SELECT id, name, lat, lng FROM users WHERE id = ?',
+        [req.params.id]
+      );
+      if (rows.length === 0) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+      res.json(rows[0]);
+    } catch (err) {
+      console.error('Get user error:', err);
+      res.status(500).json({ message: 'Server error' });
+    }
+  });
+
+  // ===== ALL YOUR EXISTING ENDPOINTS (unchanged) =====
   // ===== SIGNUP =====
   app.post('/api/signup', async (req, res) => {
     try {
@@ -458,6 +476,23 @@ app.post('/api/requests/:id/decision', async (req, res) => {
     conn.release();
   }
 });
+// ===== ADD THIS: GET /api/users/:id (customer location) =====
+app.get('/api/users/:id', async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT id, name, lat, lng FROM users WHERE id = ?',
+      [req.params.id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    res.json(rows[0]);
+  } catch (err) {
+    console.error('Get user error:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 
 
   // ===== ROOT CHECK =====
