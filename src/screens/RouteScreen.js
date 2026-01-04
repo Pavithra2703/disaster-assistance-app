@@ -1,5 +1,6 @@
+import polyline from '@mapbox/polyline';
 import { useRoute } from '@react-navigation/native';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 
@@ -18,20 +19,6 @@ function haversineDistance(lat1, lng1, lat2, lng2) {
   return R * c;
 }
 
-function buildSampleRoute(lat1, lng1, lat2, lng2) {
-  const midLat = (lat1 + lat2) / 2;
-  const midLng = (lng1 + lng2) / 2;
-  const offLat = (lat2 - lat1) * 0.1;
-  const offLng = (lng2 - lng1) * 0.1;
-
-  return [
-    { latitude: lat1, longitude: lng1 },
-    { latitude: midLat + offLat, longitude: midLng - offLng },
-    { latitude: midLat - offLat, longitude: midLng + offLng },
-    { latitude: lat2, longitude: lng2 },
-  ];
-}
-
 const RouteScreen = () => {
   const route = useRoute();
   const { item, customerLat, customerLng, partnerLat, partnerLng } = route.params;
@@ -41,7 +28,11 @@ const RouteScreen = () => {
   const pLat = Number(partnerLat);
   const pLng = Number(partnerLng);
 
-  const distanceKm = haversineDistance(cLat, cLng, pLat, pLng).toFixed(2);
+  const [routeCoords, setRouteCoords] = useState([]);
+  const [roadDistance, setRoadDistance] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  const airDistanceKm = haversineDistance(cLat, cLng, pLat, pLng).toFixed(2);
 
   const region = {
     latitude: (cLat + pLat) / 2,
@@ -50,7 +41,38 @@ const RouteScreen = () => {
     longitudeDelta: Math.abs(cLng - pLng) + 0.1,
   };
 
-  const routeCoords = buildSampleRoute(pLat, pLng, cLat, cLng);
+  useEffect(() => {
+    const fetchRoute = async () => {
+      try {
+        const origin = `${pLng},${pLat}`; // lng,lat format for OSRM
+        const destination = `${cLng},${cLat}`;
+        const url = `http://router.project-osrm.org/route/v1/driving/${origin};${destination}?overview=full&geometries=polyline&steps=false`;
+
+        const res = await fetch(url);
+        const json = await res.json();
+
+        if (json.routes && json.routes.length > 0) {
+          const routeData = json.routes[0];
+          const points = routeData.geometry;
+          const decoded = polyline.decode(points, 5);
+          const coords = decoded.map(([latitude, longitude]) => ({
+            latitude,
+            longitude,
+          }));
+          setRouteCoords(coords);
+          setRoadDistance((routeData.distance / 1000).toFixed(2)); // meters to km
+        }
+      } catch (e) {
+        console.warn('Error fetching OSRM route:', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (pLat && pLng && cLat && cLng) {
+      fetchRoute();
+    }
+  }, [cLat, cLng, pLat, pLng]);
 
   if (Platform.OS === 'web') {
     return (
@@ -65,7 +87,12 @@ const RouteScreen = () => {
       <Text style={styles.title}>
         Route for: {item?.item_name || item?.description}
       </Text>
-      <Text style={styles.subtitle}>Distance: {distanceKm} km</Text>
+      <Text style={styles.subtitle}>Air Distance: {airDistanceKm} km</Text>
+      {loading ? (
+        <Text style={styles.subtitle}>Loading route...</Text>
+      ) : (
+        <Text style={styles.subtitle}>Road Distance: {roadDistance} km</Text>
+      )}
 
       <MapView style={styles.map} initialRegion={region}>
         <Marker coordinate={{ latitude: pLat, longitude: pLng }} title="Partner" />
@@ -74,7 +101,13 @@ const RouteScreen = () => {
           title="Customer"
           pinColor="green"
         />
-        <Polyline coordinates={routeCoords} strokeColor="#2563eb" strokeWidth={4} />
+        {routeCoords.length > 0 && (
+          <Polyline
+            coordinates={routeCoords}
+            strokeColor="#2563eb"
+            strokeWidth={4}
+          />
+        )}
       </MapView>
     </View>
   );

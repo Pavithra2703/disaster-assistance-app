@@ -7,4 +7,5 @@ export const CATEGORIES = [
   'Personal Wellness',
   'Clothes',
   'Snacks',
+  'Medicine'
 ];

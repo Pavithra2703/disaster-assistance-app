@@ -14,7 +14,7 @@ const PartnerHomeScreen = () => {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Partner Home</Text>
+        <Text style={styles.title}>Partner Home Screen</Text>
         <TouchableOpacity style={styles.logoutButton} onPress={logout}>
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
