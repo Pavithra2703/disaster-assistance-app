@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-const API_BASE = 'http://10.0.2.2:3000';
+const API_BASE = 'http://192.168.29.254:3000';
 
 const ItemDetailsScreen = () => {
   const navigation = useNavigation();

@@ -9,7 +9,7 @@ const PORT = 3000;
 const DB_CONFIG = {
     host: 'localhost',
     user: 'root',            
-    password: 'Pavithra12#', 
+    password: 'Anjana@123', 
     database: 'disaster',    
 };
 
