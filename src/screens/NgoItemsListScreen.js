@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 
-const API_BASE = 'http://192.168.29.254:3000';
+import API_BASE from '../config/api';
+
 
 const NgoItemsListScreen = () => {
   const navigation = useNavigation();

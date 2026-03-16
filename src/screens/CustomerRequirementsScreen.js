@@ -13,53 +13,49 @@ import {
 } from 'react-native';
 import { CATEGORIES } from '../constants/categories';
 
-const API_BASE = 'http://192.168.29.254:3000';
+import API_BASE from '../config/api';
 
 const CustomerRequirementsScreen = () => {
-    const route = useRoute();
+    const route      = useRoute();
     const navigation = useNavigation();
-    const userId = route.params?.userId;
+    const userId     = route.params?.userId;
 
-    const [selectedCategory, setSelectedCategory] = useState(CATEGORIES[0]);
-    const [itemName, setItemName] = useState('');
-    const [quantity, setQuantity] = useState('');
-    const [description, setDescription] = useState('');
-    const [nearestNgo, setNearestNgo] = useState(null);
-    const [loadingNearest, setLoadingNearest] = useState(false);
+    const [selectedCategory,   setSelectedCategory]   = useState(CATEGORIES[0]);
+    const [specificNeed,       setSpecificNeed]       = useState('');
+    const [quantity,           setQuantity]           = useState('');
+    const [description,        setDescription]        = useState('');
+    const [nearestNgo,         setNearestNgo]         = useState(null);
+    const [loadingNearest,     setLoadingNearest]     = useState(false);
     const [showNearestSection, setShowNearestSection] = useState(false);
+    const [requesting,         setRequesting]         = useState(false);
 
     const handleLogout = () => {
-        navigation.reset({
-            index: 0,
-            routes: [{ name: 'Login' }],
-        });
+        navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
     };
 
+    // ── Post to requirements table ──
     const handleSubmit = async () => {
-        if (!itemName || !quantity) {
-            Alert.alert('Error', 'Please enter item name and quantity');
+        if (!specificNeed || !quantity) {
+            Alert.alert('Error', 'Please enter what you need and the quantity');
             return;
         }
-
         try {
             const res = await fetch(`${API_BASE}/api/requirements`, {
-                method: 'POST',
+                method:  'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+                body:    JSON.stringify({
                     customerId: userId,
-                    category: selectedCategory,
-                    item_name: itemName,
+                    category:   selectedCategory,
+                    item_name:  specificNeed,
                     quantity,
-                    details: description,
+                    details:    description,
                 }),
             });
-
             const data = await res.json();
             if (!res.ok) {
                 Alert.alert('Error', data.message || 'Could not save requirement');
                 return;
             }
-
             Alert.alert('Success', 'Requirement posted');
         } catch (err) {
             console.error('Requirement post error:', err);
@@ -67,51 +63,58 @@ const CustomerRequirementsScreen = () => {
         }
     };
 
+    // ── Auto-allocation request ──
+    const handleRequestNow = async () => {
+        if (!quantity || Number(quantity) <= 0) {
+            Alert.alert('Error', 'Please enter a quantity before requesting');
+            return;
+        }
+        try {
+            setRequesting(true);
+            const res = await fetch(`${API_BASE}/api/requests`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({
+                    customerId:        userId,
+                    category:          selectedCategory,
+                    quantityRequested: Number(quantity),
+                    description:       specificNeed || description || null,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                Alert.alert('Error', data.message || 'Could not send request');
+                return;
+            }
+            navigation.navigate('RequestStatusScreen', {
+                requestId: data.requestId,
+                item:      { item_name: specificNeed || selectedCategory, category: selectedCategory },
+                victimLat: null,
+                victimLng: null,
+                userId,
+            });
+        } catch (err) {
+            console.error('Request now error:', err);
+            Alert.alert('Error', 'Network or server error');
+        } finally {
+            setRequesting(false);
+        }
+    };
+
     const fetchNearestNgo = async (category) => {
         if (!userId) return;
-        
         setLoadingNearest(true);
         try {
-            console.log('Fetching nearest NGO for category:', category, 'userId:', userId);
-            
             const res = await fetch(
                 `${API_BASE}/api/ngos/nearest?category=${encodeURIComponent(category)}&customerId=${userId}`,
-                { 
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                }
+                { method: 'GET', headers: { 'Content-Type': 'application/json' } }
             );
-
-            console.log('Nearest NGO response status:', res.status);
-
             const responseText = await res.text();
-            console.log('Nearest NGO raw response:', responseText.substring(0, 200));
-
-            if (!res.ok) {
-                console.error('Nearest NGO API error:', res.status, responseText);
-                setShowNearestSection(false);
-                return;
-            }
-
+            if (!res.ok) { setShowNearestSection(false); return; }
             let data;
-            try {
-                data = JSON.parse(responseText);
-            } catch (parseErr) {
-                console.error('JSON Parse error:', parseErr.message);
-                setShowNearestSection(false);
-                return;
-            }
-
-            if (data.ngo) {
-                console.log('Nearest NGO found:', data.ngo);
-                setNearestNgo(data.ngo);
-                setShowNearestSection(true);
-            } else {
-                console.log('No nearest NGO returned');
-                setShowNearestSection(false);
-            }
+            try { data = JSON.parse(responseText); } catch { setShowNearestSection(false); return; }
+            if (data.ngo) { setNearestNgo(data.ngo); setShowNearestSection(true); }
+            else { setShowNearestSection(false); }
         } catch (err) {
             console.error('Nearest NGO fetch error:', err);
             setShowNearestSection(false);
@@ -124,37 +127,20 @@ const CustomerRequirementsScreen = () => {
         fetchNearestNgo(selectedCategory);
     }, [selectedCategory]);
 
-    // 👈 UPDATED: Navigate to ItemDetailsScreen instead
-    // 👈 UPDATED handleSelectNearestNgo function in CustomerRequirementsScreen.js
-const handleSelectNearestNgo = () => {
-    if (!nearestNgo) {
-        Alert.alert('Error', 'No nearest NGO available');
-        return;
-    }
-
-    // 👈 USE EXISTING NgoItemsList screen with pre-filtered data
-    navigation.navigate('NgoItemsList', {
-        customerId: userId,
-        category: selectedCategory,
-        // 👈 Pre-select the nearest NGO
-        selectedPartnerId: nearestNgo.id,
-        selectedPartnerName: nearestNgo.name,
-        selectedPartnerDetails: nearestNgo,
-        // Pass your requirement details
-        requirement: {
-            item_name: itemName,
-            quantity,
-            details: description,
-        },
-    });
-};
-
+    const handleSelectNearestNgo = () => {
+        if (!nearestNgo) { Alert.alert('Error', 'No nearest NGO available'); return; }
+        navigation.navigate('NgoItemsList', {
+            customerId:             userId,
+            category:               selectedCategory,
+            selectedPartnerId:      nearestNgo.id,
+            selectedPartnerName:    nearestNgo.name,
+            selectedPartnerDetails: nearestNgo,
+            requirement: { item_name: specificNeed, quantity, details: description },
+        });
+    };
 
     const handleViewNgos = () => {
-        navigation.navigate('NgoItemsList', {
-            customerId: userId,
-            category: selectedCategory,
-        });
+        navigation.navigate('NgoItemsList', { customerId: userId, category: selectedCategory });
     };
 
     return (
@@ -171,54 +157,73 @@ const handleSelectNearestNgo = () => {
                 {CATEGORIES.map(cat => (
                     <TouchableOpacity
                         key={cat}
-                        style={[
-                            styles.categoryChip,
-                            selectedCategory === cat && styles.categoryChipSelected,
-                        ]}
+                        style={[styles.categoryChip, selectedCategory === cat && styles.categoryChipSelected]}
                         onPress={() => setSelectedCategory(cat)}
                     >
-                        <Text
-                            style={[
-                                styles.categoryText,
-                                selectedCategory === cat && styles.categoryTextSelected,
-                            ]}
-                        >
+                        <Text style={[styles.categoryText, selectedCategory === cat && styles.categoryTextSelected]}>
                             {cat}
                         </Text>
                     </TouchableOpacity>
                 ))}
             </View>
 
-            <Text style={styles.label}>Item name</Text>
+            <Text style={styles.label}>What do you need specifically?</Text>
             <TextInput
                 style={styles.input}
-                value={itemName}
-                onChangeText={setItemName}
-                placeholder="e.g. Rice"
+                value={specificNeed}
+                onChangeText={setSpecificNeed}
+                placeholder={
+                    selectedCategory === 'Medicines'         ? 'e.g. Paracetamol 500mg' :
+                    selectedCategory === 'Grains'            ? 'e.g. Rice 25kg bag' :
+                    selectedCategory === 'Fruits'            ? 'e.g. Bananas' :
+                    selectedCategory === 'Clothes'           ? 'e.g. Warm blanket' :
+                    selectedCategory === 'Vegetables'        ? 'e.g. Tomatoes' :
+                    selectedCategory === 'Pulses'            ? 'e.g. Lentils' :
+                    selectedCategory === 'Snacks'            ? 'e.g. Biscuits' :
+                    selectedCategory === 'Personal Wellness' ? 'e.g. Soap' :
+                    selectedCategory === 'Stationery'        ? 'e.g. Notebooks' :
+                    'Describe what you need'
+                }
             />
+            <Text style={styles.hint}>
+                This is shown to the assigned partner so they know exactly what to bring.
+            </Text>
 
             <Text style={styles.label}>Quantity</Text>
             <TextInput
                 style={styles.input}
                 value={quantity}
                 onChangeText={setQuantity}
-                placeholder="e.g. 10 kg"
+                placeholder="e.g. 10"
+                keyboardType="number-pad"
             />
 
-            <Text style={styles.label}>Details</Text>
+            <Text style={styles.label}>Additional details</Text>
             <TextInput
                 style={styles.textArea}
                 multiline
                 value={description}
                 onChangeText={setDescription}
-                placeholder="Any extra info"
+                placeholder="Any extra info — urgency, location details, special needs"
             />
 
-            {/* Nearest NGO Section */}
+            {/* ── Auto-allocation box — title and subtitle removed, button renamed ── */}
+            <View style={styles.autoRequestBox}>
+                <TouchableOpacity
+                    style={[styles.requestNowButton, requesting && styles.requestNowButtonDisabled]}
+                    onPress={handleRequestNow}
+                    disabled={requesting}
+                >
+                    <Text style={styles.requestNowText}>
+                        {requesting ? 'Finding best partner...' : 'Request now'}
+                    </Text>
+                </TouchableOpacity>
+            </View>
+
+            {/* Nearest NGO section — unchanged */}
             {showNearestSection && (
                 <View style={styles.nearestNgoSection}>
                     <Text style={styles.sectionTitle}>Nearest NGO Found!</Text>
-                    
                     {loadingNearest ? (
                         <View style={styles.loadingContainer}>
                             <ActivityIndicator size="small" color="#2563EB" />
@@ -231,13 +236,9 @@ const handleSelectNearestNgo = () => {
                                 <Text style={styles.ngoDistance}>
                                     {nearestNgo.distance ? `${nearestNgo.distance.toFixed(1)} km away` : 'Nearby'}
                                 </Text>
-                                <Text style={styles.ngoAddress} numberOfLines={2}>
-                                    {nearestNgo.address}
-                                </Text>
+                                <Text style={styles.ngoAddress} numberOfLines={2}>{nearestNgo.address}</Text>
                             </View>
-                            
-                            {/* 👈 CHANGED BUTTON TEXT & NAVIGATION */}
-                            <TouchableOpacity 
+                            <TouchableOpacity
                                 style={[styles.submitButton, styles.selectNgoButton]}
                                 onPress={handleSelectNearestNgo}
                             >
@@ -267,137 +268,69 @@ const handleSelectNearestNgo = () => {
 
 export default CustomerRequirementsScreen;
 
-// Styles unchanged
 const styles = StyleSheet.create({
-    container: { padding: 24, backgroundColor: '#fff' },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-    title: { fontSize: 24, fontWeight: '600', textAlign: 'center', flex: 1 },
-    logoutButton: {
-        backgroundColor: '#EF4444',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 6,
-    },
-    logoutText: { color: '#fff', fontSize: 12, fontWeight: '500' },
-    label: { fontWeight: '500', marginBottom: 8, marginTop: 8 },
-    categoriesContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        marginBottom: 8,
-    },
+    container:    { padding: 24, backgroundColor: '#fff' },
+    header:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+    title:        { fontSize: 24, fontWeight: '600', textAlign: 'center', flex: 1 },
+    logoutButton: { backgroundColor: '#EF4444', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+    logoutText:   { color: '#fff', fontSize: 12, fontWeight: '500' },
+
+    label: { fontWeight: '500', marginBottom: 6, marginTop: 12, color: '#0f172a' },
+    hint:  { fontSize: 11, color: '#94a3b8', marginTop: 4, marginBottom: 4 },
+
+    categoriesContainer: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
     categoryChip: {
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: '#ccc',
-        marginRight: 8,
-        marginBottom: 8,
+        paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16,
+        borderWidth: 1, borderColor: '#ccc', marginRight: 8, marginBottom: 8,
     },
-    categoryChipSelected: {
-        backgroundColor: '#2563EB',
-        borderColor: '#2563EB',
-    },
-    categoryText: { fontSize: 12, color: '#111' },
+    categoryChipSelected: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+    categoryText:         { fontSize: 12, color: '#111' },
     categoryTextSelected: { color: '#fff' },
+
     input: {
-        borderWidth: 1,
-        borderColor: '#ccc',
-        borderRadius: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
+        borderWidth: 1, borderColor: '#ccc', borderRadius: 8,
+        paddingHorizontal: 12, paddingVertical: 10,
     },
     textArea: {
-        borderWidth: 1,
-        borderColor: '#ccc',
-        borderRadius: 8,
-        padding: 10,
-        minHeight: 80,
-        textAlignVertical: 'top',
+        borderWidth: 1, borderColor: '#ccc', borderRadius: 8,
+        padding: 10, minHeight: 70, textAlignVertical: 'top',
     },
-    submitButton: {
-        backgroundColor: '#2563EB',
-        paddingVertical: 12,
-        borderRadius: 8,
-        marginTop: 16,
+
+    // Auto-allocation box — only the button inside now
+    autoRequestBox: {
+        backgroundColor: '#f0fdf4',
+        borderWidth:      1,
+        borderColor:      '#16a34a',
+        borderRadius:     12,
+        padding:          16,
+        marginTop:        20,
     },
-    submitText: { color: '#fff', textAlign: 'center', fontWeight: '600' },
-    secondaryButton: {
-        marginTop: 12,
-        paddingVertical: 10,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#2563EB',
-    },
-    secondaryText: { color: '#2563EB', textAlign: 'center', fontWeight: '500' },
-    loginButton: {
-        marginTop: 20,
-        paddingVertical: 12,
-        borderRadius: 8,
-        backgroundColor: '#e5e7eb',
-    },
-    loginText: { color: '#111', textAlign: 'center', fontWeight: '500' },
-    
+    requestNowButton:         { backgroundColor: '#16a34a', paddingVertical: 13, borderRadius: 8 },
+    requestNowButtonDisabled: { backgroundColor: '#6b7280' },
+    requestNowText: { color: '#fff', textAlign: 'center', fontWeight: '600', fontSize: 15 },
+
+    submitButton:    { backgroundColor: '#2563EB', paddingVertical: 12, borderRadius: 8, marginTop: 16 },
+    submitText:      { color: '#fff', textAlign: 'center', fontWeight: '600' },
+    secondaryButton: { marginTop: 12, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#2563EB' },
+    secondaryText:   { color: '#2563EB', textAlign: 'center', fontWeight: '500' },
+    loginButton:     { marginTop: 20, paddingVertical: 12, borderRadius: 8, backgroundColor: '#e5e7eb' },
+    loginText:       { color: '#111', textAlign: 'center', fontWeight: '500' },
+
     nearestNgoSection: {
-        backgroundColor: '#F0F9FF',
-        padding: 16,
-        borderRadius: 12,
-        marginTop: 16,
-        marginBottom: 16,
-        borderWidth: 1,
-        borderColor: '#2563EB',
+        backgroundColor: '#F0F9FF', padding: 16, borderRadius: 12,
+        marginTop: 16, marginBottom: 16, borderWidth: 1, borderColor: '#2563EB',
     },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: '600',
-        color: '#2563EB',
-        marginBottom: 12,
-        textAlign: 'center',
-    },
+    sectionTitle:     { fontSize: 18, fontWeight: '600', color: '#2563EB', marginBottom: 12, textAlign: 'center' },
     ngoCard: {
-        backgroundColor: '#fff',
-        padding: 16,
-        borderRadius: 8,
-        marginBottom: 12,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
+        backgroundColor: '#fff', padding: 16, borderRadius: 8, marginBottom: 12,
+        shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1, shadowRadius: 4, elevation: 3,
     },
-    ngoName: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#111',
-        marginBottom: 4,
-    },
-    ngoDistance: {
-        fontSize: 14,
-        color: '#059669',
-        fontWeight: '500',
-        marginBottom: 4,
-    },
-    ngoAddress: {
-        fontSize: 12,
-        color: '#666',
-        lineHeight: 16,
-    },
-    selectNgoButton: {
-        backgroundColor: '#059669',
-    },
-    loadingContainer: {
-        alignItems: 'center',
-        paddingVertical: 20,
-    },
-    loadingText: {
-        marginTop: 8,
-        color: '#666',
-        fontSize: 14,
-    },
-    noNgoText: {
-        textAlign: 'center',
-        color: '#666',
-        fontSize: 14,
-        fontStyle: 'italic',
-    },
+    ngoName:          { fontSize: 16, fontWeight: '600', color: '#111', marginBottom: 4 },
+    ngoDistance:      { fontSize: 14, color: '#059669', fontWeight: '500', marginBottom: 4 },
+    ngoAddress:       { fontSize: 12, color: '#666', lineHeight: 16 },
+    selectNgoButton:  { backgroundColor: '#059669' },
+    loadingContainer: { alignItems: 'center', paddingVertical: 20 },
+    loadingText:      { marginTop: 8, color: '#666', fontSize: 14 },
+    noNgoText:        { textAlign: 'center', color: '#666', fontSize: 14, fontStyle: 'italic' },
 });

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { CATEGORIES } from '../constants/categories';
 
-const API_BASE = 'http://192.168.29.254:3000';
+import API_BASE from '../config/api';
 
 const PartnerItemsScreen = () => {
   const route = useRoute();

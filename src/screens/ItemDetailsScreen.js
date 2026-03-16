@@ -9,39 +9,34 @@ import {
   View,
 } from 'react-native';
 
-const API_BASE = 'http://192.168.29.254:3000';
+import API_BASE from '../config/api';
 
 const ItemDetailsScreen = () => {
   const navigation = useNavigation();
-  const route = useRoute();
+  const route      = useRoute();
   const { item, userId, mode } = route.params;
 
   const [quantityRequested, setQuantityRequested] = useState('1');
-  const [requestStatus, setRequestStatus] = useState(null);
-  const [customerLocation, setCustomerLocation] = useState(null);
-  const [loadingLocation, setLoadingLocation] = useState(true);
+  const [requestSent,       setRequestSent]       = useState(false);
+  const [customerLocation,  setCustomerLocation]  = useState(null);
+  const [loadingLocation,   setLoadingLocation]   = useState(true);
 
   const handleLogout = () => {
     navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
   };
 
-  // Fetch customer location from database using userId
+  // Fetch customer location from DB using userId
   useEffect(() => {
     const fetchCustomerLocation = async () => {
       try {
-        console.log(`Fetching customer location for userId: ${userId}`);
-        const res = await fetch(`${API_BASE}/api/users/${userId}`);
+        const res      = await fetch(`${API_BASE}/api/users/${userId}`);
         const userData = await res.json();
-        
-        if (!res.ok) {
-          throw new Error(userData.message || 'User not found');
-        }
-        
+
+        if (!res.ok) throw new Error(userData.message || 'User not found');
+
         const lat = Number(userData.lat);
         const lng = Number(userData.lng);
-        
-        console.log('Customer location fetched:', { lat, lng });
-        
+
         if (!isNaN(lat) && !isNaN(lng) && lat && lng) {
           setCustomerLocation({ latitude: lat, longitude: lng });
         } else {
@@ -55,9 +50,7 @@ const ItemDetailsScreen = () => {
       }
     };
 
-    if (userId) {
-      fetchCustomerLocation();
-    }
+    if (userId) fetchCustomerLocation();
   }, [userId]);
 
   const showRouteOnly = () => {
@@ -68,26 +61,20 @@ const ItemDetailsScreen = () => {
       Alert.alert('Error', 'Partner location missing.');
       return;
     }
-
     if (!customerLocation) {
       Alert.alert('Error', 'Customer location not loaded. Refresh screen.');
       return;
     }
 
-    console.log('Navigating to RouteScreen with:', {
-      customerLat: customerLocation.latitude,
-      customerLng: customerLocation.longitude,
-      partnerLat,
-      partnerLng,
-    });
-
     navigation.navigate('RouteScreen', {
       item,
-      customerLat: customerLocation.latitude,
-      customerLng: customerLocation.longitude,
+      customerLat:     customerLocation.latitude,
+      customerLng:     customerLocation.longitude,
       partnerLat,
       partnerLng,
-      from: 'customer',
+      requestCategory: item.category,
+      requestQuantity: Number(quantityRequested),
+      from:            'customer',
     });
   };
 
@@ -98,29 +85,37 @@ const ItemDetailsScreen = () => {
     }
 
     try {
-      setRequestStatus('pending');
+      setRequestSent(true);
+
       const res = await fetch(`${API_BASE}/api/requests`, {
-        method: 'POST',
+        method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerId: userId,
-          partnerId: item.partner_id || item.partnerId,
-          itemId: item.id,
+        body:    JSON.stringify({
+          customerId:        userId,
+          itemId:            item.id,
           quantityRequested: Number(quantityRequested),
+          // partnerId removed — allocation is now automatic
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        setRequestStatus(null);
+        setRequestSent(false);
         Alert.alert('Error', data.message || 'Could not send request');
         return;
       }
 
-      Alert.alert('Success', 'Request sent to partner!');
+      // Navigate to status screen so customer can track allocation in real time
+      navigation.navigate('RequestStatusScreen', {
+        requestId: data.requestId,
+        item,
+        victimLat: customerLocation?.latitude,
+        victimLng: customerLocation?.longitude,
+      });
+
     } catch (err) {
       console.error('Request error:', err);
-      setRequestStatus(null);
+      setRequestSent(false);
       Alert.alert('Error', 'Network error');
     }
   };
@@ -144,9 +139,6 @@ const ItemDetailsScreen = () => {
         <Text style={styles.text}>
           Partner: {item.partner_name || item.partnerName}
         </Text>
-        <Text style={styles.text}>
-          Partner: {item.partner_lat || item.partnerLat}, {item.partner_lng || item.partnerLng}
-        </Text>
         {customerLocation ? (
           <Text style={styles.text}>
             You: {customerLocation.latitude.toFixed(5)}, {customerLocation.longitude.toFixed(5)}
@@ -169,17 +161,12 @@ const ItemDetailsScreen = () => {
             placeholder="1"
           />
           <TouchableOpacity
-            style={[
-              styles.requestButton,
-              requestStatus === 'pending' && styles.requestButtonDisabled,
-            ]}
+            style={[styles.requestButton, requestSent && styles.requestButtonDisabled]}
             onPress={handleSendRequest}
-            disabled={requestStatus === 'pending'}
+            disabled={requestSent}
           >
             <Text style={styles.requestText}>
-              {requestStatus === 'pending'
-                ? 'Request sent!'
-                : 'Send Request'}
+              {requestSent ? 'Request sent!' : 'Send Request'}
             </Text>
           </TouchableOpacity>
         </>
@@ -194,11 +181,7 @@ const ItemDetailsScreen = () => {
         disabled={loadingLocation || !customerLocation}
       >
         <Text style={styles.routeText}>
-          {loadingLocation
-            ? 'Loading...'
-            : customerLocation
-            ? '🗺️ Show Road Route'
-            : 'No Location'}
+          {loadingLocation ? 'Loading...' : customerLocation ? '🗺️ Show Road Route' : 'No Location'}
         </Text>
       </TouchableOpacity>
     </View>
@@ -208,74 +191,22 @@ const ItemDetailsScreen = () => {
 export default ItemDetailsScreen;
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    padding: 20, 
-    backgroundColor: '#f8fafc',
-    paddingTop: 50,
-  },
-  header: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    marginBottom: 20 
-  },
-  title: { fontSize: 24, fontWeight: '700', color: '#1e293b' },
-  logoutButton: { 
-    backgroundColor: '#ef4444', 
-    paddingHorizontal: 16, 
-    paddingVertical: 8, 
-    borderRadius: 8 
-  },
-  logoutText: { color: 'white', fontWeight: '600', fontSize: 14 },
-  card: { 
-    backgroundColor: 'white',
-    borderRadius: 12, 
-    padding: 20, 
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  name: { fontSize: 22, fontWeight: '700', marginBottom: 8, color: '#1e293b' },
-  category: { fontSize: 16, color: '#3b82f6', fontWeight: '600', marginBottom: 12 },
-  text: { fontSize: 15, marginBottom: 6, color: '#475569' },
-  textError: { fontSize: 15, marginBottom: 6, color: '#ef4444', fontWeight: '500' },
-  label: { fontSize: 16, fontWeight: '600', marginBottom: 8, color: '#1e293b' },
-  input: { 
-    borderWidth: 1, 
-    borderColor: '#e2e8f0', 
-    borderRadius: 10, 
-    padding: 14, 
-    fontSize: 16,
-    marginBottom: 12,
-    backgroundColor: 'white',
-  },
-  requestButton: { 
-    backgroundColor: '#10b981', 
-    paddingVertical: 16, 
-    borderRadius: 12, 
-    marginBottom: 16 
-  },
-  requestButtonDisabled: { backgroundColor: '#6b7280' },
-  requestText: { 
-    color: 'white', 
-    textAlign: 'center', 
-    fontWeight: '700', 
-    fontSize: 16 
-  },
-  routeButton: { 
-    backgroundColor: '#3b82f6', 
-    paddingVertical: 18, 
-    borderRadius: 12 
-  },
-  routeButtonDisabled: { backgroundColor: '#9ca3af' },
-  routeText: { 
-    color: 'white', 
-    textAlign: 'center', 
-    fontWeight: '700', 
-    fontSize: 16 
-  },
+  container:            { flex: 1, padding: 20, backgroundColor: '#f8fafc', paddingTop: 50 },
+  header:               { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  title:                { fontSize: 24, fontWeight: '700', color: '#1e293b' },
+  logoutButton:         { backgroundColor: '#ef4444', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
+  logoutText:           { color: 'white', fontWeight: '600', fontSize: 14 },
+  card:                 { backgroundColor: 'white', borderRadius: 12, padding: 20, marginBottom: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
+  name:                 { fontSize: 22, fontWeight: '700', marginBottom: 8, color: '#1e293b' },
+  category:             { fontSize: 16, color: '#3b82f6', fontWeight: '600', marginBottom: 12 },
+  text:                 { fontSize: 15, marginBottom: 6, color: '#475569' },
+  textError:            { fontSize: 15, marginBottom: 6, color: '#ef4444', fontWeight: '500' },
+  label:                { fontSize: 16, fontWeight: '600', marginBottom: 8, color: '#1e293b' },
+  input:                { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, padding: 14, fontSize: 16, marginBottom: 12, backgroundColor: 'white' },
+  requestButton:        { backgroundColor: '#10b981', paddingVertical: 16, borderRadius: 12, marginBottom: 16 },
+  requestButtonDisabled:{ backgroundColor: '#6b7280' },
+  requestText:          { color: 'white', textAlign: 'center', fontWeight: '700', fontSize: 16 },
+  routeButton:          { backgroundColor: '#3b82f6', paddingVertical: 18, borderRadius: 12 },
+  routeButtonDisabled:  { backgroundColor: '#9ca3af' },
+  routeText:            { color: 'white', textAlign: 'center', fontWeight: '700', fontSize: 16 },
 });

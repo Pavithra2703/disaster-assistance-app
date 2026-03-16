@@ -11,7 +11,7 @@ import {
 
 // For Android emulator, 10.0.2.2 points to your PC (where Node is running)
 // For real phone on Wi‑Fi, replace with your PC's LAN IP, e.g. 'http://192.168.1.10:3000'
-const API_BASE = 'http://192.168.29.254:3000';
+import API_BASE from '../config/api';
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState(''); // username
