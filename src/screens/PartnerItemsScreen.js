@@ -1,17 +1,17 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
 import {
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { CATEGORIES } from '../constants/categories';
 
-const API_BASE = 'http://10.0.2.2:3000';
+import API_BASE from '../config/api';
 
 const PartnerItemsScreen = () => {
   const route = useRoute();

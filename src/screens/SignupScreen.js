@@ -2,17 +2,17 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import {
-    Alert,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 // For Android emulator talking to Node on your PC:
-const API_BASE = 'http://10.0.2.2:3000';
+import API_BASE from '../config/api';
 // For a real phone on same Wi‑Fi, use your PC's IP instead.
 // e.g. const API_BASE = 'http://192.168.1.10:3000';
 

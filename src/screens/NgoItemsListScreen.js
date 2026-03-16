@@ -1,16 +1,17 @@
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
-const API_BASE = 'http://10.0.2.2:3000';
+import API_BASE from '../config/api';
+
 
 const NgoItemsListScreen = () => {
   const navigation = useNavigation();

@@ -1,17 +1,17 @@
 // src/screens/LoginScreen.js
 import React, { useState } from 'react';
 import {
-    Alert,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 // For Android emulator, 10.0.2.2 points to your PC (where Node is running)
 // For real phone on Wi‑Fi, replace with your PC's LAN IP, e.g. 'http://192.168.1.10:3000'
-const API_BASE = 'http://10.0.2.2:3000';
+import API_BASE from '../config/api';
 
 const LoginScreen = ({ navigation }) => {
   const [email, setEmail] = useState(''); // username
