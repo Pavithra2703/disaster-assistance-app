@@ -44,7 +44,7 @@ const LoginScreen = ({ navigation }) => {
         return;
       }
 
-      console.log('Login success:', data);
+      //console.log('Login success:', data);
 
       // Navigate based on role from backend
       if (data.role === 'customer') {
