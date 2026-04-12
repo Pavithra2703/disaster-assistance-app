@@ -1,6 +1,13 @@
-// App.js
-import RootNavigator from './src/navigation/RootNavigator';
-
+import { useEffect } from 'react';
+ 
+import RootNavigator       from './src/navigation/RootNavigator';
+import { purgeStaleEntries } from './src/utils/offlineQueue';
+ 
 export default function App() {
-  return <RootNavigator />;
+ 
+    useEffect(() => {
+        purgeStaleEntries();
+    }, []);
+ 
+    return <RootNavigator />;
 }

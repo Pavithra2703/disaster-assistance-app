@@ -11,17 +11,14 @@ import {
   View,
 } from 'react-native';
 
-// For Android emulator talking to Node on your PC:
 import API_BASE from '../config/api';
-// For a real phone on same Wi‑Fi, use your PC's IP instead.
-// e.g. const API_BASE = 'http://192.168.1.10:3000';
 
 const SignupScreen = () => {
   const navigation = useNavigation();
   const route = useRoute();
 
   const [name, setName] = useState('');
-  const [role, setRole] = useState('customer'); // 'customer' or 'partner'
+  const [role, setRole] = useState('customer');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,73 +26,147 @@ const SignupScreen = () => {
   const [lat, setLat] = useState('');
   const [lng, setLng] = useState('');
 
-  // when coming back from LocationPicker with params
+  // LOG: screen mounted
   useEffect(() => {
+    console.log('[SignupScreen] mounted');
+    console.log('[SignupScreen] API_BASE =', API_BASE);
+  }, []);
+
+  // LOG: route params received from LocationPicker
+  useEffect(() => {
+    console.log('[SignupScreen] route params changed:', route.params);
+
     if (route.params?.pickedLat && route.params?.pickedLng) {
+      console.log('[SignupScreen] picked location received');
+      console.log('[SignupScreen] pickedLat =', route.params.pickedLat);
+      console.log('[SignupScreen] pickedLng =', route.params.pickedLng);
+
       setLat(String(route.params.pickedLat));
       setLng(String(route.params.pickedLng));
     }
   }, [route.params?.pickedLat, route.params?.pickedLng]);
 
   const handleSignup = async () => {
+    // LOG: button pressed
+    console.log('[SignupScreen] Create Account button pressed');
+
+    // LOG: current form values before validation
+    console.log('[SignupScreen] current form values:', {
+      name,
+      role,
+      phone,
+      email,
+      passwordLength: password.length,
+      addressText,
+      lat,
+      lng,
+    });
+
+    // BEFORE validation
     if (!name || !role || !phone || !email || !password) {
+      console.log('[SignupScreen] validation failed: missing required fields');
       Alert.alert('Error', 'Please fill all required fields');
       return;
     }
+
+    // AFTER validation success
+    console.log('[SignupScreen] validation passed');
 
     const payload = {
       name,
       role,
       phone,
       email,
-      password, // backend hashes into password_hash
+      password,
       address_text: addressText || null,
       lat: lat ? Number(lat) : null,
       lng: lng ? Number(lng) : null,
     };
 
+    // LOG: payload created
+    console.log('[SignupScreen] payload created:', payload);
+
+    const signupUrl = `${API_BASE}/api/signup`;
+
+    // LOG: final URL
+    console.log('[SignupScreen] signup URL =', signupUrl);
+
     try {
-      const res = await fetch(`${API_BASE}/api/signup`, {
+      // BEFORE fetch
+      console.log('[SignupScreen] sending POST request to signup endpoint');
+
+      const res = await fetch(signupUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
 
+      // AFTER fetch returns
+      console.log('[SignupScreen] fetch completed');
+      console.log('[SignupScreen] response status =', res.status);
+      console.log('[SignupScreen] response ok =', res.ok);
+
       let data;
       try {
+        // BEFORE parsing JSON
+        console.log('[SignupScreen] parsing response JSON');
+
         data = await res.json();
+
+        // AFTER parsing JSON
+        console.log('[SignupScreen] parsed response JSON:', data);
       } catch (e) {
-        console.error('Signup response not JSON:', e);
+        console.error('[SignupScreen] response was not valid JSON:', e);
         throw new Error('Invalid server response');
       }
 
       if (!res.ok) {
-        console.error('Signup failed response:', data);
+        // LOG: backend returned error response
+        console.error('[SignupScreen] signup failed response from server:', data);
         Alert.alert('Signup failed', data.message || 'Please try again');
         return;
       }
 
-      // After success, go back to Login screen
+      // LOG: signup success before navigation reset
+      console.log('[SignupScreen] signup successful, preparing to reset navigation to Login');
+
       Alert.alert('Success', 'Account created', [
         {
           text: 'OK',
-          onPress: () =>
+          onPress: () => {
+            // BEFORE navigation reset
+            console.log('[SignupScreen] resetting navigation to Login');
+
             navigation.reset({
               index: 0,
               routes: [{ name: 'Login' }],
-            }),
+            });
+
+            // AFTER navigation reset call
+            console.log('[SignupScreen] navigation.reset called');
+          },
         },
       ]);
     } catch (err) {
-      console.error('Signup error (network or server):', err);
+      // LOG: network/server/catch block
+      console.error('[SignupScreen] signup error (network or server):', err);
       Alert.alert('Error', 'Something went wrong');
     }
   };
 
   const openMap = () => {
+    // LOG: map button pressed
+    console.log('[SignupScreen] Pick location on map button pressed');
+
+    // BEFORE navigation to map
+    console.log('[SignupScreen] navigating to LocationPicker');
+
     navigation.navigate('LocationPicker', {
       from: 'Signup',
     });
+
+    // AFTER navigation call
+    console.log('[SignupScreen] navigation.navigate(LocationPicker) called');
   };
 
   return (
@@ -106,14 +177,20 @@ const SignupScreen = () => {
         style={styles.input}
         placeholder="Full Name"
         value={name}
-        onChangeText={setName}
+        onChangeText={(text) => {
+          console.log('[SignupScreen] name changed:', text);
+          setName(text);
+        }}
       />
 
       <TextInput
         style={styles.input}
         placeholder="Role (e.g. customer, partner)"
         value={role}
-        onChangeText={setRole}
+        onChangeText={(text) => {
+          console.log('[SignupScreen] role changed:', text);
+          setRole(text);
+        }}
       />
 
       <TextInput
@@ -121,7 +198,10 @@ const SignupScreen = () => {
         placeholder="Phone"
         keyboardType="phone-pad"
         value={phone}
-        onChangeText={setPhone}
+        onChangeText={(text) => {
+          console.log('[SignupScreen] phone changed:', text);
+          setPhone(text);
+        }}
       />
 
       <TextInput
@@ -130,7 +210,10 @@ const SignupScreen = () => {
         autoCapitalize="none"
         keyboardType="email-address"
         value={email}
-        onChangeText={setEmail}
+        onChangeText={(text) => {
+          console.log('[SignupScreen] email changed:', text);
+          setEmail(text);
+        }}
       />
 
       <TextInput
@@ -138,14 +221,20 @@ const SignupScreen = () => {
         placeholder="Password"
         secureTextEntry
         value={password}
-        onChangeText={setPassword}
+        onChangeText={(text) => {
+          console.log('[SignupScreen] password changed, length =', text.length);
+          setPassword(text);
+        }}
       />
 
       <TextInput
         style={[styles.input, styles.multiline]}
         placeholder="Address"
         value={addressText}
-        onChangeText={setAddressText}
+        onChangeText={(text) => {
+          console.log('[SignupScreen] address changed:', text);
+          setAddressText(text);
+        }}
         multiline
       />
 
@@ -156,7 +245,10 @@ const SignupScreen = () => {
             placeholder="Latitude"
             keyboardType="decimal-pad"
             value={lat}
-            onChangeText={setLat}
+            onChangeText={(text) => {
+              console.log('[SignupScreen] latitude changed:', text);
+              setLat(text);
+            }}
           />
         </View>
         <View style={{ flex: 1, marginLeft: 6 }}>
@@ -165,7 +257,10 @@ const SignupScreen = () => {
             placeholder="Longitude"
             keyboardType="decimal-pad"
             value={lng}
-            onChangeText={setLng}
+            onChangeText={(text) => {
+              console.log('[SignupScreen] longitude changed:', text);
+              setLng(text);
+            }}
           />
         </View>
       </View>
