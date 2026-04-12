@@ -163,9 +163,7 @@ const PartnerRequestsScreen = () => {
       <Text style={styles.detail}>
         Quantity requested: <Text style={styles.bold}>{item.quantity_requested}</Text>
       </Text>
-      <Text style={styles.detail}>
-        Your stock available: <Text style={styles.bold}>{item.item_quantity}</Text>
-      </Text>
+      
       <Text style={styles.detail}>
         Customer: <Text style={styles.bold}>{item.customer_name}</Text>
       </Text>

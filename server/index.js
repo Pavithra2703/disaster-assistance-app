@@ -681,7 +681,7 @@ async function startServer() {
         } catch { res.status(500).json({ message: 'Server error' }); }
     });
 
-    app.get('/api/requirements', async (req, res) => {
+   /* app.get('/api/requirements', async (req, res) => {
         try {
             const [rows] = await pool.execute(
                 `SELECT r.*, u.name AS customer_name, u.lat AS customer_lat, u.lng AS customer_lng
@@ -689,8 +689,35 @@ async function startServer() {
             );
             res.json(rows);
         } catch { res.status(500).json({ message: 'Server error' }); }
-    });
-
+    });*/
+    app.get('/api/requirements', async (req, res) => {
+    try {
+        const [rows] = await pool.execute(
+            `SELECT 
+                pr.id,
+                pr.category,
+                pr.item_name,
+                pr.quantity,
+                pr.quantity_remaining,
+                pr.description,
+                pr.status,
+                pr.created_at,
+                pr.expires_at,
+                u.name AS customer_name,
+                u.lat  AS customer_lat,
+                u.lng  AS customer_lng
+             FROM pending_requests pr
+             JOIN users u ON u.id = pr.customer_id
+             WHERE pr.status = 'waiting'
+               AND pr.expires_at > NOW()
+             ORDER BY pr.created_at ASC`
+        );
+        res.json(rows);
+    } catch (err) {
+        console.error('Requirements error:', err);
+        res.status(500).json({ message: 'Server error' });
+    }
+});
     // ── ITEMS — upsert: if same NGO already has same item, add to quantity ──
     app.post('/api/items', async (req, res) => {
         try {
