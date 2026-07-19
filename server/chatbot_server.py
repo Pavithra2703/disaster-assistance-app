@@ -19,7 +19,7 @@ import tempfile
 import numpy as np
 from pathlib import Path
 
-import speech_recognition as sr
+#import speech_recognition as sr
 from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -59,11 +59,11 @@ embedder = SentenceTransformer(str(EMBEDDER_DIR))
 print("✅ Embedder ready!")
 
 # ─── Speech recognizer (Google free API — no ffmpeg, no API key) ─────────────
-recognizer = sr.Recognizer()
+#recognizer = sr.Recognizer()
 # Adjust for ambient noise — helps with phone recordings
-recognizer.energy_threshold        = 300
-recognizer.dynamic_energy_threshold = True
-print("✅ Speech recognizer ready — server starting …")
+#recognizer.energy_threshold        = 300
+#recognizer.dynamic_energy_threshold = True
+#print("✅ Speech recognizer ready — server starting …")
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────

@@ -30,7 +30,7 @@ import useNetworkSync    from '../hooks/useNetworkSync';
 import NetworkBanner     from '../components/NetworkBanner';
 
 // ─── Chatbot server URL ───────────────────────────────────────────────────────
-const CHATBOT_BASE = 'http://10.161.218.83:5001';
+const CHATBOT_BASE = 'http://10.196.199.83:5001';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // WAV recording preset
