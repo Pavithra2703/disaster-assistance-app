@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
 
 import API_BASE from '../config/api';
 
@@ -46,6 +47,17 @@ const SignupScreen = () => {
     }
   }, [route.params?.pickedLat, route.params?.pickedLng]);
 
+  const validateEmail = (email) => {
+    const allowedDomains = ['@gmail.com', '@yahoo.com', '@hotmail.com'];
+    return allowedDomains.some(domain => email.toLowerCase().endsWith(domain));
+  };
+
+  const validatePhone = (phone) => {
+    // Remove any non-digit characters for validation
+    const digitsOnly = phone.replace(/\D/g, '');
+    return digitsOnly.length === 10;
+  };
+
   const handleSignup = async () => {
     // LOG: button pressed
     console.log('[SignupScreen] Create Account button pressed');
@@ -66,6 +78,20 @@ const SignupScreen = () => {
     if (!name || !role || !phone || !email || !password) {
       console.log('[SignupScreen] validation failed: missing required fields');
       Alert.alert('Error', 'Please fill all required fields');
+      return;
+    }
+
+    // Validate email domain
+    if (!validateEmail(email)) {
+      console.log('[SignupScreen] validation failed: invalid email domain');
+      Alert.alert('Error', 'Email must be from @gmail.com, @yahoo.com, or @hotmail.com');
+      return;
+    }
+
+    // Validate phone number
+    if (!validatePhone(phone)) {
+      console.log('[SignupScreen] validation failed: invalid phone number');
+      Alert.alert('Error', 'Phone number must be exactly 10 digits');
       return;
     }
 
@@ -183,21 +209,26 @@ const SignupScreen = () => {
         }}
       />
 
-      <TextInput
-        style={styles.input}
-        placeholder="Role (e.g. customer, partner)"
-        value={role}
-        onChangeText={(text) => {
-          console.log('[SignupScreen] role changed:', text);
-          setRole(text);
-        }}
-      />
+      <View style={styles.pickerContainer}>
+        <Picker
+          selectedValue={role}
+          onValueChange={(itemValue) => {
+            console.log('[SignupScreen] role changed:', itemValue);
+            setRole(itemValue);
+          }}
+          style={styles.picker}
+        >
+          <Picker.Item label="Customer" value="customer" />
+          <Picker.Item label="Partner" value="partner" />
+        </Picker>
+      </View>
 
       <TextInput
         style={styles.input}
-        placeholder="Phone"
+        placeholder="Phone (10 digits)"
         keyboardType="phone-pad"
         value={phone}
+        maxLength={10}
         onChangeText={(text) => {
           console.log('[SignupScreen] phone changed:', text);
           setPhone(text);
@@ -206,7 +237,7 @@ const SignupScreen = () => {
 
       <TextInput
         style={styles.input}
-        placeholder="Email"
+        placeholder="Email (@gmail.com, @yahoo.com, @hotmail.com)"
         autoCapitalize="none"
         keyboardType="email-address"
         value={email}
@@ -290,6 +321,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 12,
+  },
+  pickerContainer: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 8,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  picker: {
+    height: 50,
   },
   multiline: { minHeight: 80, textAlignVertical: 'top' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
